@@ -12,15 +12,15 @@ type Ticker interface {
 }
 
 type SimulationObserver interface {
-	Tickers() map[ComponentIdentifier]Ticker
 	Nets() map[ComponentIdentifier]*Net
+	Tickers() map[ComponentIdentifier]Ticker
 }
 
 type SimulationConfigurator interface {
-	AddTicker(Ticker) error
-	RemoveTicker(Ticker) error
 	AddNet(*Net) error
 	RemoveNet(*Net) error
+	AddTicker(Ticker) error
+	RemoveTicker(Ticker) error
 }
 
 type SimulationOperator interface {
@@ -28,14 +28,14 @@ type SimulationOperator interface {
 }
 
 type Simulation struct {
-	tickers map[ComponentIdentifier]Ticker
 	nets    map[ComponentIdentifier]*Net
+	tickers map[ComponentIdentifier]Ticker
 }
 
 func New() *Simulation {
 	return &Simulation{
-		tickers: make(map[ComponentIdentifier]Ticker),
 		nets:    make(map[ComponentIdentifier]*Net),
+		tickers: make(map[ComponentIdentifier]Ticker),
 	}
 }
 
@@ -43,31 +43,11 @@ func (s *Simulation) Observer() SimulationObserver {
 	return s
 }
 
-func (s *Simulation) Tickers() map[ComponentIdentifier]Ticker { return s.tickers }
 func (s *Simulation) Nets() map[ComponentIdentifier]*Net      { return s.nets }
+func (s *Simulation) Tickers() map[ComponentIdentifier]Ticker { return s.tickers }
 
 func (s *Simulation) Configurator() SimulationConfigurator {
 	return s
-}
-
-var ErrSimulationTickerAlreadyAdded = errors.New("already added")
-
-func (s *Simulation) AddTicker(ticker Ticker) error {
-	if _, exists := s.tickers[ticker.ID()]; exists {
-		return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerAlreadyAdded)
-	}
-	s.tickers[ticker.ID()] = ticker
-	return nil
-}
-
-var ErrSimulationTickerNotCurrentlyAdded = errors.New("not currently added")
-
-func (s *Simulation) RemoveTicker(ticker Ticker) error {
-	if _, exists := s.tickers[ticker.ID()]; !exists {
-		return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerNotCurrentlyAdded)
-	}
-	delete(s.tickers, ticker.ID())
-	return nil
 }
 
 var ErrSimulationNetAlreadyAdded = errors.New("already added")
@@ -90,19 +70,39 @@ func (s *Simulation) RemoveNet(net *Net) error {
 	return nil
 }
 
+var ErrSimulationTickerAlreadyAdded = errors.New("already added")
+
+func (s *Simulation) AddTicker(ticker Ticker) error {
+	if _, exists := s.tickers[ticker.ID()]; exists {
+		return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerAlreadyAdded)
+	}
+	s.tickers[ticker.ID()] = ticker
+	return nil
+}
+
+var ErrSimulationTickerNotCurrentlyAdded = errors.New("not currently added")
+
+func (s *Simulation) RemoveTicker(ticker Ticker) error {
+	if _, exists := s.tickers[ticker.ID()]; !exists {
+		return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerNotCurrentlyAdded)
+	}
+	delete(s.tickers, ticker.ID())
+	return nil
+}
+
 func (s *Simulation) Operator() SimulationOperator {
 	return s
 }
 
 func (s *Simulation) Tick() error {
-	for _, ticker := range s.tickers {
-		if err := ticker.Tick(); err != nil {
-			return fmt.Errorf("ticker [%v]: %w", ticker.Label(), err)
-		}
-	}
 	for _, net := range s.nets {
 		if err := net.Solve(); err != nil {
 			return fmt.Errorf("net [%v]: %w", net.Label(), err)
+		}
+	}
+	for _, ticker := range s.tickers {
+		if err := ticker.Tick(); err != nil {
+			return fmt.Errorf("ticker [%v]: %w", ticker.Label(), err)
 		}
 	}
 	return nil
