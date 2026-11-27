@@ -52,7 +52,7 @@ func NewRP2040(label string) *RP2040 {
 	}
 	for i := range 30 {
 		r.gpios[i] = gpio.New()
-		r.pads[i] = pad.New(strconv.Itoa(int(i)))
+		r.pads[i] = pad.New(label + "-" + strconv.Itoa(int(i)))
 	}
 	return r
 }
