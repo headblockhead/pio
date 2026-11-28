@@ -27,8 +27,8 @@ var programOutputObserver = memory.NewProgram([]uint16{
 const programOutputObserverWrapFrom = 4
 const programOutputObserverWrapTo = 4
 
-// In real RP2040 hardware, inputOutputDelayCycles will only ever be 1 or 2, depending if the input/output synchronisers are disabled or enabled.
-// However, since this is a simulation, any value >0 can be used, to simulate an arbitrary artificial delay.
+// In real RP2040 hardware, inputOutputDelayCycles would only ever be 1 or 2, depending if the input/output synchronisers are disabled (1) or enabled (2, default).
+// However, since this is a simulation, any value >= 0 can be used, for arbitrary delay (n), or no delay at all (0).
 const inputOutputDelayCycles uint = 2
 
 func main() {
@@ -51,8 +51,8 @@ func main() {
 	sm0.SetEnabled(true)
 
 	p, _ := r.Pad(3)
-	_ = p.SetInputDelayCycles(inputOutputDelayCycles)
-	_ = p.SetOutputDelayCycles(inputOutputDelayCycles)
+	p.SetInputDelayCycles(inputOutputDelayCycles)
+	p.SetOutputDelayCycles(inputOutputDelayCycles)
 	n := simulation.NewNet("pin 3")
 	_ = n.Connect(p)
 	_ = s.AddNet(n)

@@ -1,8 +1,6 @@
 package pad
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 
 	"git.edwardh.dev/pio/simulation"
@@ -30,13 +28,15 @@ type Configurator interface {
 	SetPullDown(bool)
 	SetOutputDisabled(bool)
 	SetInputEnabled(bool)
-	SetOutputDelayCycles(uint) error
-	SetInputDelayCycles(uint) error
+	SetOutputDelayCycles(uint)
+	SetInputDelayCycles(uint)
 }
 
 type Operator interface {
 	simulation.Component
-	simulation.Ticker
+
+	TickInput() error
+	TickOutput() error
 
 	SetOutputEnabled(bool)
 	SetOutput(bool)
@@ -128,35 +128,22 @@ func (p *Pad) SetPullDown(pullDown bool)             { p.pullDown = pullDown }
 func (p *Pad) SetOutputDisabled(outputDisabled bool) { p.outputDisabled = outputDisabled }
 func (p *Pad) SetInputEnabled(inputEnabled bool)     { p.inputEnabled = inputEnabled }
 
-var ErrInvalidDelayCycles = errors.New("invalid delay cycles")
-
-func updateHistoryLength[S ~[]E, E any](history S, cycles uint) (S, error) {
-	if cycles == 0 {
-		return history, fmt.Errorf("%w: %d, should be > 0", ErrInvalidDelayCycles, cycles)
-	}
+func updateHistoryLength[S ~[]E, E any](history S, cycles uint) S {
+	targetLength := int(cycles) + 1
 	currentLength := len(history)
-	if int(cycles) > currentLength {
+	if targetLength > currentLength {
 		newestValue := history[0]
-		numberOfNewValues := int(cycles) - currentLength
+		numberOfNewValues := targetLength - currentLength
 		stretchedValues := slices.Repeat([]E{newestValue}, numberOfNewValues)
 		history = append(stretchedValues, history...)
-	} else if int(cycles) < len(history) {
-		history = history[:cycles]
+	} else if targetLength < len(history) {
+		history = history[:targetLength]
 	}
-	return history, nil
+	return history
 }
 
-func (p *Pad) SetOutputDelayCycles(c uint) error {
-	var err error
-	p.stateHistory, err = updateHistoryLength(p.stateHistory, c)
-	return err
-}
-
-func (p *Pad) SetInputDelayCycles(c uint) error {
-	var err error
-	p.inputHistory, err = updateHistoryLength(p.inputHistory, c)
-	return err
-}
+func (p *Pad) SetOutputDelayCycles(c uint) { p.stateHistory = updateHistoryLength(p.stateHistory, c) }
+func (p *Pad) SetInputDelayCycles(c uint)  { p.inputHistory = updateHistoryLength(p.inputHistory, c) }
 
 func (p *Pad) Operator() Operator {
 	return p
@@ -171,17 +158,20 @@ func (p *Pad) GetInput() bool {
 	return p.inputHistory[len(p.inputHistory)-1]
 }
 
-func (p *Pad) Tick() error {
-	for i := len(p.stateHistory) - 1; i > 0; i-- {
-		p.stateHistory[i] = p.stateHistory[i-1]
-	}
-	p.stateHistory[0] = padState(p.outputEnabled && !p.outputDisabled, p.output, p.pullUp, p.pullDown)
-
+func (p *Pad) TickInput() error {
 	for i := len(p.inputHistory) - 1; i > 0; i-- {
 		p.inputHistory[i] = p.inputHistory[i-1]
 	}
 	// p.inputHistory[0] is updated by SetInput.
 
+	return nil
+}
+
+func (p *Pad) TickOutput() error {
+	for i := len(p.stateHistory) - 1; i > 0; i-- {
+		p.stateHistory[i] = p.stateHistory[i-1]
+	}
+	p.stateHistory[0] = padState(p.outputEnabled && !p.outputDisabled, p.output, p.pullUp, p.pullDown)
 	return nil
 }
 

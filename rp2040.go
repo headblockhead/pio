@@ -129,6 +129,11 @@ func (r *RP2040) Tick() error {
 		padOperator := p.Operator()
 		gpioOperator := r.gpios[i].Operator()
 
+		err := padOperator.TickInput()
+		if err != nil {
+			return fmt.Errorf("pad input [%v]: %w", padOperator.Label(), err)
+		}
+
 		inputHigh := padOperator.GetInput()
 		overridenInput, err := gpioOperator.InputOverride().ApplyTo(inputHigh)
 		if err != nil {
@@ -136,11 +141,6 @@ func (r *RP2040) Tick() error {
 		}
 		if overridenInput {
 			pinInputs |= (0b1 << i)
-		}
-
-		err = padOperator.Tick()
-		if err != nil {
-			return fmt.Errorf("pad [%v]: %w", padOperator.Label(), err)
 		}
 	}
 
@@ -195,6 +195,11 @@ func (r *RP2040) Tick() error {
 			return fmt.Errorf("gpio %d output enable: %w", i, err)
 		}
 		padOperator.SetOutputEnabled(overridenOutputEnabled)
+
+		err = padOperator.TickOutput()
+		if err != nil {
+			return fmt.Errorf("pad output [%v]: %w", padOperator.Label(), err)
+		}
 	}
 
 	return nil
