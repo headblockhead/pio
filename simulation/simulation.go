@@ -105,5 +105,10 @@ func (s *Simulation) Tick() error {
 			return fmt.Errorf("ticker [%v]: %w", ticker.Label(), err)
 		}
 	}
+	for _, net := range s.nets {
+		if err := net.Solve(); err != nil {
+			return fmt.Errorf("net [%v]: %w", net.Label(), err)
+		}
+	}
 	return nil
 }
