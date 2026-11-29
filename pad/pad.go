@@ -93,8 +93,8 @@ func New(label string) *Pad {
 		outputEnabled: false,
 		output:        false,
 
-		stateHistory: []simulation.ConnectionState{simulation.ConnectionStatePullDown, simulation.ConnectionStatePullDown},
-		inputHistory: []bool{false, false},
+		stateHistory: []simulation.ConnectionState{simulation.ConnectionStatePullDown, simulation.ConnectionStatePullDown, simulation.ConnectionStatePullDown},
+		inputHistory: []bool{false, false, false},
 	}
 }
 
