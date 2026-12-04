@@ -25,17 +25,22 @@ type SimulationConfigurator interface {
 
 type SimulationOperator interface {
 	Tick() error
+
+	TickCount() uint64
+	ResetTickCount()
 }
 
 type Simulation struct {
-	nets    map[ComponentIdentifier]*Net
-	tickers map[ComponentIdentifier]Ticker
+	tickCount uint64
+	nets      map[ComponentIdentifier]*Net
+	tickers   map[ComponentIdentifier]Ticker
 }
 
 func New() *Simulation {
 	return &Simulation{
-		nets:    make(map[ComponentIdentifier]*Net),
-		tickers: make(map[ComponentIdentifier]Ticker),
+		tickCount: 0,
+		nets:      make(map[ComponentIdentifier]*Net),
+		tickers:   make(map[ComponentIdentifier]Ticker),
 	}
 }
 
@@ -110,5 +115,9 @@ func (s *Simulation) Tick() error {
 			return fmt.Errorf("net [%v]: %w", net.Label(), err)
 		}
 	}
+	s.tickCount++
 	return nil
 }
+
+func (s *Simulation) TickCount() uint64 { return s.tickCount }
+func (s *Simulation) ResetTickCount()   { s.tickCount = 0 }
