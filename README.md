@@ -41,5 +41,7 @@ If you would like to help build a GUI around this package, I would appreciate de
 ## Licensing
 
 This project is licensed under the GNU AGPLv3 licence.
-In short, if you use this package as part of your project, you must also license your project under a copyleft licence.
-See [LICENSE.md](LICENSE.md) for more information.
+In short, if you distribute software which uses this package, host a publicly accessible service which uses this package, or distribute a modified version of this package itself, you must make all of the source code of your project public, and license it under the AGPLv3 licence.
+See [LICENSE.md](LICENSE.md) for the full terms.
+
+If you would like an exemption from any part of this licence, please contact me using the email address listed on [my website](https://edwardh.dev).
