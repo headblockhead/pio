@@ -3,6 +3,7 @@ package simulation
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 type Ticker interface {
@@ -12,8 +13,8 @@ type Ticker interface {
 }
 
 type SimulationObserver interface {
-	Nets() map[ComponentIdentifier]*Net
-	Tickers() map[ComponentIdentifier]Ticker
+	Nets() []*Net
+	Tickers() []Ticker
 }
 
 type SimulationConfigurator interface {
@@ -32,15 +33,15 @@ type SimulationOperator interface {
 
 type Simulation struct {
 	tickCount uint64
-	nets      map[ComponentIdentifier]*Net
-	tickers   map[ComponentIdentifier]Ticker
+	nets      []*Net
+	tickers   []Ticker
 }
 
 func New() *Simulation {
 	return &Simulation{
 		tickCount: 0,
-		nets:      make(map[ComponentIdentifier]*Net),
-		tickers:   make(map[ComponentIdentifier]Ticker),
+		nets:      []*Net{},
+		tickers:   []Ticker{},
 	}
 }
 
@@ -48,8 +49,8 @@ func (s *Simulation) Observer() SimulationObserver {
 	return s
 }
 
-func (s *Simulation) Nets() map[ComponentIdentifier]*Net      { return s.nets }
-func (s *Simulation) Tickers() map[ComponentIdentifier]Ticker { return s.tickers }
+func (s *Simulation) Nets() []*Net      { return s.nets }
+func (s *Simulation) Tickers() []Ticker { return s.tickers }
 
 func (s *Simulation) Configurator() SimulationConfigurator {
 	return s
@@ -58,41 +59,49 @@ func (s *Simulation) Configurator() SimulationConfigurator {
 var ErrSimulationNetAlreadyAdded = errors.New("already added")
 
 func (s *Simulation) AddNet(net *Net) error {
-	if _, exists := s.nets[net.ID()]; exists {
-		return fmt.Errorf("net [%v]: %w", net.Label(), ErrSimulationNetAlreadyAdded)
+	for _, n := range s.nets {
+		if n.ID() == net.ID() {
+			return fmt.Errorf("net [%v]: %w", net.Label(), ErrSimulationNetAlreadyAdded)
+		}
 	}
-	s.nets[net.ID()] = net
+	s.nets = append(s.nets, net)
 	return nil
 }
 
 var ErrSimulationNetNotCurrentlyAdded = errors.New("not currently added")
 
 func (s *Simulation) RemoveNet(net *Net) error {
-	if _, exists := s.nets[net.ID()]; !exists {
-		return fmt.Errorf("net [%v]: %w", net.Label(), ErrSimulationNetNotCurrentlyAdded)
+	for i, n := range s.nets {
+		if n.ID() == net.ID() {
+			s.nets = slices.Delete(s.nets, i, i+1)
+			return nil
+		}
 	}
-	delete(s.nets, net.ID())
-	return nil
+	return fmt.Errorf("net [%v]: %w", net.Label(), ErrSimulationNetNotCurrentlyAdded)
 }
 
 var ErrSimulationTickerAlreadyAdded = errors.New("already added")
 
 func (s *Simulation) AddTicker(ticker Ticker) error {
-	if _, exists := s.tickers[ticker.ID()]; exists {
-		return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerAlreadyAdded)
+	for _, t := range s.tickers {
+		if t.ID() == ticker.ID() {
+			return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerAlreadyAdded)
+		}
 	}
-	s.tickers[ticker.ID()] = ticker
+	s.tickers = append(s.tickers, ticker)
 	return nil
 }
 
 var ErrSimulationTickerNotCurrentlyAdded = errors.New("not currently added")
 
 func (s *Simulation) RemoveTicker(ticker Ticker) error {
-	if _, exists := s.tickers[ticker.ID()]; !exists {
-		return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerNotCurrentlyAdded)
+	for i, t := range s.tickers {
+		if t.ID() == ticker.ID() {
+			s.tickers = slices.Delete(s.tickers, i, i+1)
+			return nil
+		}
 	}
-	delete(s.tickers, ticker.ID())
-	return nil
+	return fmt.Errorf("ticker [%v]: %w", ticker.Label(), ErrSimulationTickerNotCurrentlyAdded)
 }
 
 func (s *Simulation) Operator() SimulationOperator {

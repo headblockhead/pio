@@ -3,13 +3,14 @@ package simulation
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 type NetObserver interface {
 	Component
 
 	LogicLevel() bool
-	Connections() map[ComponentIdentifier]Connection
+	Connections() []Connection
 }
 
 type NetConfigurator interface {
@@ -26,7 +27,7 @@ type Net struct {
 	id          ComponentIdentifier
 	label       string
 	logicLevel  bool
-	connections map[ComponentIdentifier]Connection
+	connections []Connection
 }
 
 func NewNet(label string) *Net {
@@ -34,7 +35,7 @@ func NewNet(label string) *Net {
 		id:          NewComponentIdentifier(),
 		label:       label,
 		logicLevel:  false,
-		connections: make(map[ComponentIdentifier]Connection),
+		connections: []Connection{},
 	}
 }
 
@@ -49,8 +50,8 @@ func (n *Net) Observer() NetObserver {
 	return n
 }
 
-func (n *Net) LogicLevel() bool                                { return n.logicLevel }
-func (n *Net) Connections() map[ComponentIdentifier]Connection { return n.connections }
+func (n *Net) LogicLevel() bool          { return n.logicLevel }
+func (n *Net) Connections() []Connection { return n.connections }
 
 func (n *Net) Configurator() NetConfigurator {
 	return n
@@ -60,22 +61,26 @@ func (n *Net) SetLabel(label string) { n.label = label }
 
 var ErrNetConnectionAlreadyConnected = errors.New("already connected")
 
-func (n *Net) Connect(c Connection) error {
-	if _, exists := n.connections[c.ID()]; exists {
-		return fmt.Errorf("connection [%v]: %w", c.Label(), ErrNetConnectionAlreadyConnected)
+func (n *Net) Connect(connection Connection) error {
+	for _, c := range n.connections {
+		if c.ID() == connection.ID() {
+			return fmt.Errorf("connection [%v]: %w", connection.Label(), ErrNetConnectionAlreadyConnected)
+		}
 	}
-	n.connections[c.ID()] = c
+	n.connections = append(n.connections, connection)
 	return nil
 }
 
 var ErrNetConnectionNotCurrentlyConnected = errors.New("not currently connected")
 
-func (n *Net) Disconnect(c Connection) error {
-	if _, exists := n.connections[c.ID()]; !exists {
-		return fmt.Errorf("connection [%v]: %w", c.Label(), ErrNetConnectionNotCurrentlyConnected)
+func (n *Net) Disconnect(connection Connection) error {
+	for i, c := range n.connections {
+		if c.ID() == connection.ID() {
+			n.connections = slices.Delete(n.connections, i, i+1)
+			return nil
+		}
 	}
-	delete(n.connections, c.ID())
-	return nil
+	return fmt.Errorf("connection [%v]: %w", connection.Label(), ErrNetConnectionNotCurrentlyConnected)
 }
 
 func (n *Net) Operator() NetOperator {
