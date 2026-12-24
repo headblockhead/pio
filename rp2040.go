@@ -120,52 +120,38 @@ func (r *RP2040) Operator() RP2040Operator {
 func (r *RP2040) ID() simulation.ComponentIdentifier { return r.id }
 func (r *RP2040) Label() string                      { return r.label }
 
-var ErrGPIOFunctionInvalid = errors.New("gpio function invalid")
-
 func (r *RP2040) Tick() error {
 	var pinInputs uint32
 
 	for i, p := range r.pads {
-		padOperator := p.Operator()
-		gpioOperator := r.gpios[i].Operator()
-
-		err := padOperator.TickInput()
-		if err != nil {
-			return fmt.Errorf("pad input [%v]: %w", padOperator.Label(), err)
-		}
-
-		inputHigh := padOperator.GetInput()
-		overridenInput, err := gpioOperator.InputOverride().ApplyTo(inputHigh)
-		if err != nil {
-			return fmt.Errorf("gpio %d input: %w", i, err)
-		}
+		g := r.gpios[i]
+		p.TickInput()
+		inputHigh := p.GetInput()
+		overridenInput := g.InputOverride().ApplyTo(inputHigh)
 		if overridenInput {
 			pinInputs |= (0b1 << i)
 		}
 	}
 
-	for _, p := range r.pioBlocks {
-		pioBlockOperator := p.Operator()
+	for _, pb := range r.pioBlocks {
+		pb.SetPinInputs(pinInputs)
 
-		pioBlockOperator.SetPinInputs(pinInputs)
-
-		err := pioBlockOperator.Tick()
+		err := pb.Tick()
 		if err != nil {
-			return fmt.Errorf("pio [%v]: %w", pioBlockOperator.Label(), err)
+			return fmt.Errorf("pio [%v]: %w", pb.Label(), err)
 		}
 	}
 
-	pio0Operator := r.pioBlocks[0].Operator()
-	pio0PinOutputs := pio0Operator.PinOutputs()
-	pio0PinOutputEnables := pio0Operator.PinOutputEnables()
-	pio1Operator := r.pioBlocks[1].Operator()
-	pio1PinOutputs := pio1Operator.PinOutputs()
-	pio1PinOutputEnables := pio1Operator.PinOutputEnables()
+	pio0 := r.pioBlocks[0]
+	pio0PinOutputs := pio0.PinOutputs()
+	pio0PinOutputEnables := pio0.PinOutputEnables()
+	pio1 := r.pioBlocks[1]
+	pio1PinOutputs := pio1.PinOutputs()
+	pio1PinOutputEnables := pio1.PinOutputEnables()
 
 	for i, p := range r.pads {
-		padOperator := p.Operator()
-		gpioOperator := r.gpios[i].Operator()
-		f := gpioOperator.Function()
+		g := r.gpios[i]
+		f := g.Function()
 
 		var pinOutputHigh bool
 		var pinOutputEnabled bool
@@ -180,26 +166,15 @@ func (r *RP2040) Tick() error {
 		case gpio.FunctionPIO1:
 			pinOutputHigh = (pio1PinOutputs>>i)&0b1 == 1
 			pinOutputEnabled = (pio1PinOutputEnables>>i)&0b1 == 1
-		default:
-			return fmt.Errorf("%w: %d", ErrGPIOFunctionInvalid, f)
 		}
 
-		overridenOutput, err := gpioOperator.OutputOverride().ApplyTo(pinOutputHigh)
-		if err != nil {
-			return fmt.Errorf("gpio %d output: %w", i, err)
-		}
-		padOperator.SetOutput(overridenOutput)
+		overridenOutput := g.OutputOverride().ApplyTo(pinOutputHigh)
+		p.SetOutput(overridenOutput)
 
-		overridenOutputEnabled, err := gpioOperator.OutputEnableOverride().ApplyTo(pinOutputEnabled)
-		if err != nil {
-			return fmt.Errorf("gpio %d output enable: %w", i, err)
-		}
-		padOperator.SetOutputEnabled(overridenOutputEnabled)
+		overridenOutputEnabled := g.OutputEnableOverride().ApplyTo(pinOutputEnabled)
+		p.SetOutputEnabled(overridenOutputEnabled)
 
-		err = padOperator.TickOutput()
-		if err != nil {
-			return fmt.Errorf("pad output [%v]: %w", padOperator.Label(), err)
-		}
+		p.TickOutput()
 	}
 
 	return nil

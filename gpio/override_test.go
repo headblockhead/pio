@@ -1,7 +1,6 @@
 package gpio
 
 import (
-	"errors"
 	"testing"
 )
 
@@ -14,26 +13,22 @@ func TestOverride(t *testing.T) {
 		override       Override
 		input          bool
 		expectedOutput bool
-		expectedError  error
 	}{
-		{name: "none_true", override: OverrideNone, input: true, expectedOutput: true, expectedError: nil},
-		{name: "none_false", override: OverrideNone, input: false, expectedOutput: false, expectedError: nil},
-		{name: "invert_true", override: OverrideInvert, input: true, expectedOutput: false, expectedError: nil},
-		{name: "invert_false", override: OverrideInvert, input: false, expectedOutput: true, expectedError: nil},
-		{name: "always0_true", override: OverrideAlways0, input: true, expectedOutput: false, expectedError: nil},
-		{name: "always0_false", override: OverrideAlways0, input: false, expectedOutput: false, expectedError: nil},
-		{name: "always1_true", override: OverrideAlways1, input: true, expectedOutput: true, expectedError: nil},
-		{name: "always1_false", override: OverrideAlways1, input: false, expectedOutput: true, expectedError: nil},
-		{name: "error_true", override: nonExistentOverride, input: true, expectedOutput: true, expectedError: ErrOverrideInvalid},
-		{name: "error_false", override: nonExistentOverride, input: false, expectedOutput: false, expectedError: ErrOverrideInvalid},
+		{name: "none_true", override: OverrideNone, input: true, expectedOutput: true},
+		{name: "none_false", override: OverrideNone, input: false, expectedOutput: false},
+		{name: "invert_true", override: OverrideInvert, input: true, expectedOutput: false},
+		{name: "invert_false", override: OverrideInvert, input: false, expectedOutput: true},
+		{name: "always0_true", override: OverrideAlways0, input: true, expectedOutput: false},
+		{name: "always0_false", override: OverrideAlways0, input: false, expectedOutput: false},
+		{name: "always1_true", override: OverrideAlways1, input: true, expectedOutput: true},
+		{name: "always1_false", override: OverrideAlways1, input: false, expectedOutput: true},
+		{name: "error_true", override: nonExistentOverride, input: true, expectedOutput: true},
+		{name: "error_false", override: nonExistentOverride, input: false, expectedOutput: false},
 	}
 
 	for _, testCase := range overrideTests {
 		t.Run(testCase.name, func(t *testing.T) {
-			actualOutput, actualError := testCase.override.ApplyTo(testCase.input)
-			if !errors.Is(actualError, testCase.expectedError) {
-				t.Fatalf("expected error to be %v, got %v", testCase.expectedError, actualError)
-			}
+			actualOutput := testCase.override.ApplyTo(testCase.input)
 			if testCase.expectedOutput != actualOutput {
 				t.Errorf("expected output to be %v, got %v", testCase.expectedOutput, actualOutput)
 			}

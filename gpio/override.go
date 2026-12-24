@@ -1,10 +1,5 @@
 package gpio
 
-import (
-	"errors"
-	"fmt"
-)
-
 type Override uint
 
 const (
@@ -14,18 +9,17 @@ const (
 	OverrideAlways1
 )
 
-var ErrOverrideInvalid = errors.New("override invalid")
-
-func (o Override) ApplyTo(v bool) (bool, error) {
+func (o Override) ApplyTo(v bool) bool {
 	switch o {
 	case OverrideNone:
-		return v, nil
+		return v
 	case OverrideInvert:
-		return !v, nil
+		return !v
 	case OverrideAlways0:
-		return false, nil
+		return false
 	case OverrideAlways1:
-		return true, nil
+		return true
+	default:
+		return v
 	}
-	return v, fmt.Errorf("%w: gpio.Override(%d)", ErrOverrideInvalid, o)
 }

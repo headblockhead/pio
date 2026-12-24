@@ -1,5 +1,10 @@
 package gpio
 
+import (
+	"errors"
+	"fmt"
+)
+
 type Function uint
 
 const (
@@ -16,10 +21,10 @@ type Observer interface {
 }
 
 type Configurator interface {
-	SetOutputEnableOverride(Override)
-	SetOutputOverride(Override)
-	SetInputOverride(Override)
-	SetFunction(Function)
+	SetOutputEnableOverride(Override) error
+	SetOutputOverride(Override) error
+	SetInputOverride(Override) error
+	SetFunction(Function) error
 }
 
 type Operator interface {
@@ -59,7 +64,32 @@ func (g *GPIO) Operator() Operator {
 	return g
 }
 
-func (g *GPIO) SetOutputEnableOverride(o Override) { g.outputEnableOverride = o }
-func (g *GPIO) SetOutputOverride(o Override)       { g.outputOverride = o }
-func (g *GPIO) SetInputOverride(o Override)        { g.inputOverride = o }
-func (g *GPIO) SetFunction(f Function)             { g.function = f }
+var ErrOverrideInvalid = errors.New("override invalid")
+
+func SetOverrideValue(o *Override, v Override) error {
+	if (v != OverrideNone) && (v != OverrideInvert) && (v != OverrideAlways0) && (v != OverrideAlways1) {
+		return fmt.Errorf("%w: %d", ErrOverrideInvalid, v)
+	}
+	*o = v
+	return nil
+}
+
+func (g *GPIO) SetOutputEnableOverride(o Override) error {
+	return SetOverrideValue(&g.outputEnableOverride, o)
+}
+func (g *GPIO) SetOutputOverride(o Override) error {
+	return SetOverrideValue(&g.outputOverride, o)
+}
+func (g *GPIO) SetInputOverride(o Override) error {
+	return SetOverrideValue(&g.inputOverride, o)
+}
+
+var ErrFunctionInvalid = errors.New("function invalid")
+
+func (g *GPIO) SetFunction(f Function) error {
+	if (f != FunctionNone) && (f != FunctionPIO0) && (f != FunctionPIO1) {
+		return fmt.Errorf("%w: %d", ErrFunctionInvalid, f)
+	}
+	g.function = f
+	return nil
+}

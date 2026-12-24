@@ -35,8 +35,8 @@ type Configurator interface {
 type Operator interface {
 	simulation.Component
 
-	TickInput() error
-	TickOutput() error
+	TickInput()
+	TickOutput()
 
 	SetOutputEnabled(bool)
 	SetOutput(bool)
@@ -76,8 +76,10 @@ type Pad struct {
 	outputEnabled bool
 	output        bool
 
-	stateHistory []simulation.ConnectionState
-	inputHistory []bool
+	stateHistoryIndex uint
+	stateHistory      []simulation.ConnectionState
+	inputHistoryIndex uint
+	inputHistory      []bool
 }
 
 func New(label string) *Pad {
@@ -93,8 +95,10 @@ func New(label string) *Pad {
 		outputEnabled: false,
 		output:        false,
 
-		stateHistory: []simulation.ConnectionState{simulation.ConnectionStatePullDown, simulation.ConnectionStatePullDown, simulation.ConnectionStatePullDown},
-		inputHistory: []bool{false, false, false},
+		stateHistoryIndex: 0,
+		stateHistory:      []simulation.ConnectionState{simulation.ConnectionStatePullDown, simulation.ConnectionStatePullDown, simulation.ConnectionStatePullDown},
+		inputHistoryIndex: 0,
+		inputHistory:      []bool{false, false, false},
 	}
 }
 
@@ -109,14 +113,26 @@ func (p *Pad) Observer() Observer {
 	return p
 }
 
-func (p *Pad) PulledUp() bool                             { return p.pullUp }
-func (p *Pad) PulledDown() bool                           { return p.pullDown }
-func (p *Pad) OutputDisabled() bool                       { return p.outputDisabled }
-func (p *Pad) InputEnabled() bool                         { return p.inputEnabled }
-func (p *Pad) OutputEnabled() bool                        { return p.outputEnabled }
-func (p *Pad) Output() bool                               { return p.output }
-func (p *Pad) StateHistory() []simulation.ConnectionState { return p.stateHistory }
-func (p *Pad) InputHistory() []bool                       { return p.inputHistory }
+func (p *Pad) PulledUp() bool       { return p.pullUp }
+func (p *Pad) PulledDown() bool     { return p.pullDown }
+func (p *Pad) OutputDisabled() bool { return p.outputDisabled }
+func (p *Pad) InputEnabled() bool   { return p.inputEnabled }
+func (p *Pad) OutputEnabled() bool  { return p.outputEnabled }
+func (p *Pad) Output() bool         { return p.output }
+
+func newestFirst[S ~[]E, E any](ring S, newest uint) S {
+	out := slices.Concat(ring[newest+1:], ring[:newest+1])
+	slices.Reverse(out)
+	return out
+}
+
+func (p *Pad) StateHistory() []simulation.ConnectionState {
+	return newestFirst(p.stateHistory, p.stateHistoryIndex)
+}
+
+func (p *Pad) InputHistory() []bool {
+	return newestFirst(p.inputHistory, p.inputHistoryIndex)
+}
 
 func (p *Pad) Configurator() Configurator {
 	return p
@@ -128,22 +144,31 @@ func (p *Pad) SetPullDown(pullDown bool)             { p.pullDown = pullDown }
 func (p *Pad) SetOutputDisabled(outputDisabled bool) { p.outputDisabled = outputDisabled }
 func (p *Pad) SetInputEnabled(inputEnabled bool)     { p.inputEnabled = inputEnabled }
 
-func updateHistoryLength[S ~[]E, E any](history S, cycles uint) S {
+func updateHistoryLength[S ~[]E, E any](history S, historyIndex *uint, cycles uint) S {
 	targetLength := int(cycles) + 1
 	currentLength := len(history)
+
 	if targetLength > currentLength {
-		newestValue := history[0]
+		newestValue := history[*historyIndex]
 		numberOfNewValues := targetLength - currentLength
 		stretchedValues := slices.Repeat([]E{newestValue}, numberOfNewValues)
-		history = append(stretchedValues, history...)
-	} else if targetLength < len(history) {
-		history = history[:targetLength]
+		history = slices.Insert(history, int(*historyIndex)+1, stretchedValues...)
+		*historyIndex += uint(numberOfNewValues)
+	} else if targetLength < currentLength {
+		oldestIndex := (*historyIndex + 1) % uint(currentLength)
+		ordered := slices.Concat(history[oldestIndex:], history[:oldestIndex])
+		history = ordered[currentLength-targetLength:]
+		*historyIndex = uint(targetLength - 1)
 	}
 	return history
 }
 
-func (p *Pad) SetOutputDelayCycles(c uint) { p.stateHistory = updateHistoryLength(p.stateHistory, c) }
-func (p *Pad) SetInputDelayCycles(c uint)  { p.inputHistory = updateHistoryLength(p.inputHistory, c) }
+func (p *Pad) SetOutputDelayCycles(c uint) {
+	p.stateHistory = updateHistoryLength(p.stateHistory, &p.stateHistoryIndex, c)
+}
+func (p *Pad) SetInputDelayCycles(c uint) {
+	p.inputHistory = updateHistoryLength(p.inputHistory, &p.inputHistoryIndex, c)
+}
 
 func (p *Pad) Operator() Operator {
 	return p
@@ -155,29 +180,27 @@ func (p *Pad) GetInput() bool {
 	if !p.inputEnabled {
 		return false
 	}
-	return p.inputHistory[len(p.inputHistory)-1]
+	return p.inputHistory[(p.inputHistoryIndex+1)%uint(len(p.inputHistory))]
 }
 
-func (p *Pad) TickInput() error {
-	for i := len(p.inputHistory) - 1; i > 0; i-- {
-		p.inputHistory[i] = p.inputHistory[i-1]
-	}
-	// p.inputHistory[0] is updated by SetInput.
-
-	return nil
+func (p *Pad) TickInput() {
+	p.inputHistoryIndex = (p.inputHistoryIndex + 1) % uint(len(p.inputHistory))
+	// p.inputHistory[p.inputHistoryIndex] is updated by p.SetInput
 }
 
-func (p *Pad) TickOutput() error {
-	for i := len(p.stateHistory) - 1; i > 0; i-- {
-		p.stateHistory[i] = p.stateHistory[i-1]
-	}
-	p.stateHistory[0] = padState(p.outputEnabled && !p.outputDisabled, p.output, p.pullUp, p.pullDown)
-	return nil
+func (p *Pad) TickOutput() {
+	p.stateHistoryIndex = (p.stateHistoryIndex + 1) % uint(len(p.stateHistory))
+	p.stateHistory[p.stateHistoryIndex] = padState(p.outputEnabled && !p.outputDisabled, p.output, p.pullUp, p.pullDown)
 }
 
 func (p *Pad) Connection() simulation.Connection {
 	return p
 }
 
-func (p *Pad) State() simulation.ConnectionState { return p.stateHistory[len(p.stateHistory)-1] }
-func (p *Pad) SetInput(logicLevel bool)          { p.inputHistory[0] = logicLevel }
+func (p *Pad) State() simulation.ConnectionState {
+	oldestIndex := (p.stateHistoryIndex + 1) % uint(len(p.stateHistory))
+	return p.stateHistory[oldestIndex]
+}
+func (p *Pad) SetInput(logicLevel bool) {
+	p.inputHistory[p.inputHistoryIndex] = logicLevel
+}

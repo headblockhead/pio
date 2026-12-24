@@ -161,28 +161,27 @@ func (p *PIOBlock) Tick() error {
 	inputsPins := p.pinInputs
 
 	for _, sm := range p.stateMachines {
-		o := sm.Operator()
-		o.SetIRQInputs(inputIRQs)
-		o.SetPinInputs(inputsPins)
+		sm.SetIRQInputs(inputIRQs)
+		sm.SetPinInputs(inputsPins)
 
-		err := o.Tick()
+		err := sm.Tick()
 		if err != nil {
 			return fmt.Errorf("state machine [%v]: %w", sm.Label(), err)
 		}
 
-		p.pinOutputEnables &= ^o.PinOutputEnablesMask()
-		p.pinOutputEnables |= (o.PinOutputEnables() & o.PinOutputEnablesMask())
-		p.pinOutputs &= ^o.PinOutputsMask()
-		p.pinOutputs |= (o.PinOutputs() & o.PinOutputsMask())
-		if o.SidesetControlsPinDirection() {
-			p.pinOutputEnables &= ^o.PinSidesetsMask()
-			p.pinOutputEnables |= (o.PinSidesets() & o.PinSidesetsMask())
+		p.pinOutputEnables &= ^sm.PinOutputEnablesMask()
+		p.pinOutputEnables |= (sm.PinOutputEnables() & sm.PinOutputEnablesMask())
+		p.pinOutputs &= ^sm.PinOutputsMask()
+		p.pinOutputs |= (sm.PinOutputs() & sm.PinOutputsMask())
+		if sm.SidesetControlsPinDirection() {
+			p.pinOutputEnables &= ^sm.PinSidesetsMask()
+			p.pinOutputEnables |= (sm.PinSidesets() & sm.PinSidesetsMask())
 		} else {
-			p.pinOutputs &= ^o.PinSidesetsMask()
-			p.pinOutputs |= (o.PinSidesets() & o.PinSidesetsMask())
+			p.pinOutputs &= ^sm.PinSidesetsMask()
+			p.pinOutputs |= (sm.PinSidesets() & sm.PinSidesetsMask())
 		}
-		p.irqs &= ^o.IRQWritesMask()
-		p.irqs |= (o.IRQWrites() & o.IRQWritesMask())
+		p.irqs &= ^sm.IRQWritesMask()
+		p.irqs |= (sm.IRQWrites() & sm.IRQWritesMask())
 	}
 
 	return nil
