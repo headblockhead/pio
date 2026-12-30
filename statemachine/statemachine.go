@@ -122,7 +122,7 @@ type Configurator interface {
 
 	SetFIFOJoin(FIFOJoin) error
 
-	ForceInstruction(uint16)
+	ForceInstruction(uint16) error
 
 	RestartClockDivider()
 	SetClockDivisor(float32) error
@@ -606,9 +606,20 @@ func (sm *StateMachine) SetFIFOJoin(join FIFOJoin) error {
 	return nil
 }
 
-func (sm *StateMachine) ForceInstruction(forcedInstruction uint16) {
+// ErrForcedInstructionAlreadyPending occurs when attempting to force execution of a new instruction,
+// while another forced instruction is already pending execution for the next tick.
+// In real hardware this situation would likely not happen, as it would require the forced instruction address to be written to multiple times in a single CPU cycle.
+// However, in this emulator, this would overwrite the previous forced instruction before it was executed.
+// As overwriting an instruction is likely not a desirable outcome, attempting to do so is considered an error.
+var ErrForcedInstructionAlreadyPending = errors.New("forced instruction already pending")
+
+func (sm *StateMachine) ForceInstruction(forcedInstruction uint16) error {
+	if sm.newForcedInstruction {
+		return ErrForcedInstructionAlreadyPending
+	}
 	sm.forcedInstruction = forcedInstruction
 	sm.newForcedInstruction = true
+	return nil
 }
 
 func (sm *StateMachine) RestartClockDivider() {
