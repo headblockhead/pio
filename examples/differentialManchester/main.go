@@ -153,7 +153,7 @@ func setupA(r *pio.RP2040) {
 	_ = pio0.SetPinOutputEnable(aPin, true) // pio_sm_set_pindirs
 
 	txGPIO, _ := r.GPIO(aPin)
-	txGPIO.SetFunction(gpio.FunctionPIO0) // pio_gpio_init
+	_ = txGPIO.SetFunction(gpio.FunctionPIO0) // pio_gpio_init
 
 	sm0, _ := pio0.StateMachine(0)
 
@@ -167,7 +167,7 @@ func setupA(r *pio.RP2040) {
 	_ = sm0.Init(offset) // pio_sm_init
 
 	blockingPullInstruction := instr.NewPushPull(true, false, true).Encode() // pio_encode_pull(false, true)
-	sm0.ForceInstruction(blockingPullInstruction)                            // pio_sm_exec
+	_ = sm0.ForceInstruction(blockingPullInstruction)                        // pio_sm_exec
 
 	sm0.SetEnabled(true) // pio_sm_set_enabled
 }
@@ -182,7 +182,7 @@ func setupB(r *pio.RP2040) {
 	_ = pio0.SetPinOutputEnable(bPin, false) // pio_sm_set_pindirs
 
 	rxGPIO, _ := r.GPIO(bPin)
-	rxGPIO.SetFunction(gpio.FunctionPIO0) // pio_gpio_init
+	_ = rxGPIO.SetFunction(gpio.FunctionPIO0) // pio_gpio_init
 
 	sm0, _ := pio0.StateMachine(0)
 
@@ -197,11 +197,11 @@ func setupB(r *pio.RP2040) {
 
 	setXInstruction := instr.NewSet(instr.SetDestinationX, 1).Encode() // pio_encode_set(pio_x, 1)
 	setYInstruction := instr.NewSet(instr.SetDestinationY, 0).Encode() // pio_encode_set(pio_y, 0)
-	sm0.ForceInstruction(setXInstruction)                              // pio_sm_exec
+	_ = sm0.ForceInstruction(setXInstruction)                          // pio_sm_exec
 	// The state machine must be manually ticked forward once here, as unlike in hardware, it is not continuously running in the background.
 	// If it was not ticked here, the second ForceInstruction call would correctly overwrite the first, before the first instruction had a chance to execute.
 	_ = sm0.Tick()
-	sm0.ForceInstruction(setYInstruction) // pio_sm_exec
+	_ = sm0.ForceInstruction(setYInstruction) // pio_sm_exec
 
 	sm0.SetEnabled(true) // pio_sm_set_enabled
 }

@@ -40,7 +40,7 @@ func main() {
 	pio0, _ := r.PIO(0)
 	offset, _ := pio0.MemoryWriter().AddProgram(programOutputObserver)
 	g, _ := r.GPIO(3)
-	g.SetFunction(gpio.FunctionPIO0)
+	_ = g.SetFunction(gpio.FunctionPIO0)
 	sm0, _ := pio0.StateMachine(0)
 	_ = sm0.SetBaseSetPin(3)
 	_ = sm0.SetPinCountSet(1)
