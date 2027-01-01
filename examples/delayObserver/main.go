@@ -31,6 +31,10 @@ const programOutputObserverWrapTo = 4
 // However, since this is a simulation, any value >= 0 can be used, for arbitrary delay (n), or no delay at all (0).
 const inputOutputDelayCycles uint = 2
 
+// Errors are ignored throughout this example to help readability.
+// Where errors are ignored, an underscore is used to demonstrate that the return value is intentionally not used.
+// Please note that you should not normally ignore errors when using this package.
+
 func main() {
 	s := simulation.New()
 
